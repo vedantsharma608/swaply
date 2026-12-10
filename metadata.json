@@ -1,0 +1,6 @@
+{
+  "name": "SWAPLY",
+  "description": "A digital peer-to-peer barter and exchange marketplace for goods, skills, and services without money.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

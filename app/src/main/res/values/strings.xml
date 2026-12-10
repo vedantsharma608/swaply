@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">SWAPLY</string>
+    <string name="tagline">Exchange more. Spend less.</string>
+    <string name="core_philosophy">Your unused things could be someone else\'s treasure. Your skills could be someone else\'s opportunity.</string>
+    <string name="hero_headline">Why buy when you can exchange?</string>
+    <string name="hero_supporting">Discover a smarter way to get what you need. Exchange your unused belongings, share your skills and connect with people who have something to offer.</string>
+    <string name="safety_reminder">For physical handovers, always meet in a well-lit public location such as a neighbourhood café, metro station, or community space. Never share personal banking or UPI details—SWAPLY is 100% money-free.</string>
+</resources>

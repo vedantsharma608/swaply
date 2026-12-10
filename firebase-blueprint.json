@@ -1,0 +1,318 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private authenticated account, PII, onboarding status, favorites, and privacy preferences",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "description": "Verified account email (private PII)" },
+        "neighborhood": { "type": "string" },
+        "bio": { "type": "string" },
+        "photoUri": { "type": "string" },
+        "onboardingCompleted": { "type": "boolean" },
+        "showNeighborhoodOnly": { "type": "boolean" },
+        "hideOnlineStatus": { "type": "boolean" },
+        "allowDirectMessages": { "type": "boolean" },
+        "savedListingIds": { "type": "array", "description": "Up to 50 saved listing IDs" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "onboardingCompleted",
+        "showNeighborhoodOnly",
+        "hideOnlineStatus",
+        "allowDirectMessages",
+        "savedListingIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public SWAPLY community member profile without PII",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "neighborhood": { "type": "string" },
+        "bio": { "type": "string" },
+        "photoUri": { "type": "string" },
+        "avatarKey": { "type": "string" },
+        "interests": { "type": "array" },
+        "skills": { "type": "array" },
+        "exchangeCategories": { "type": "array" },
+        "verifiedEmail": { "type": "boolean" },
+        "discoverable": { "type": "boolean" },
+        "ratingAvg": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "completedExchanges": { "type": "integer" },
+        "memberSinceLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "neighborhood",
+        "bio",
+        "interests",
+        "skills",
+        "exchangeCategories",
+        "verifiedEmail",
+        "discoverable",
+        "ratingAvg",
+        "reviewCount",
+        "completedExchanges",
+        "memberSinceLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SwapListing": {
+      "title": "SwapListing",
+      "description": "Public barter listing for a product, skill, or service without money",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "ownerVerified": { "type": "boolean" },
+        "listingType": { "type": "string", "enum": ["PRODUCT", "SKILL", "SERVICE"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "condition": { "type": "string" },
+        "experienceLevel": { "type": "string" },
+        "availability": { "type": "string" },
+        "location": { "type": "string" },
+        "lookingFor": { "type": "string" },
+        "exchangePreferences": { "type": "string" },
+        "imageKey": { "type": "string" },
+        "photoUris": { "type": "array" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PAUSED"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "SWAPPED"] },
+        "popularScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "ownerName",
+        "ownerVerified",
+        "listingType",
+        "title",
+        "description",
+        "category",
+        "condition",
+        "experienceLevel",
+        "availability",
+        "location",
+        "lookingFor",
+        "exchangePreferences",
+        "imageKey",
+        "photoUris",
+        "visibility",
+        "status",
+        "popularScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExchangeProposal": {
+      "title": "ExchangeProposal",
+      "description": "Peer-to-peer barter proposal, negotiation state, and handover tracking",
+      "type": "object",
+      "properties": {
+        "proposerId": { "type": "string" },
+        "proposerName": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "receiverName": { "type": "string" },
+        "participantIds": { "type": "array" },
+        "offeredListingId": { "type": "string" },
+        "offeredListingTitle": { "type": "string" },
+        "offeredDescription": { "type": "string" },
+        "targetListingId": { "type": "string" },
+        "targetListingTitle": { "type": "string" },
+        "targetCategory": { "type": "string" },
+        "personalMessage": { "type": "string" },
+        "counterOfferNote": { "type": "string" },
+        "handoverNote": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "ACCEPTED", "COUNTER_OFFER_RECEIVED", "CONFIRMED", "COMPLETED", "CANCELLED"]
+        },
+        "lastUpdatedBy": { "type": "string" },
+        "proposerReviewed": { "type": "boolean" },
+        "receiverReviewed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "proposerId",
+        "proposerName",
+        "receiverId",
+        "receiverName",
+        "participantIds",
+        "offeredListingId",
+        "offeredListingTitle",
+        "offeredDescription",
+        "targetListingId",
+        "targetListingTitle",
+        "targetCategory",
+        "personalMessage",
+        "counterOfferNote",
+        "handoverNote",
+        "status",
+        "lastUpdatedBy",
+        "proposerReviewed",
+        "receiverReviewed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConversationThread": {
+      "title": "ConversationThread",
+      "description": "Messaging conversation anchored to a listing exchange",
+      "type": "object",
+      "properties": {
+        "participantIds": { "type": "array" },
+        "userAId": { "type": "string" },
+        "userAName": { "type": "string" },
+        "userBId": { "type": "string" },
+        "userBName": { "type": "string" },
+        "listingId": { "type": "string" },
+        "listingTitle": { "type": "string" },
+        "listingImageKey": { "type": "string" },
+        "lastMessageText": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "participantIds",
+        "userAId",
+        "userAName",
+        "userBId",
+        "userBName",
+        "listingId",
+        "listingTitle",
+        "listingImageKey",
+        "lastMessageText",
+        "lastSenderId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a conversation with denormalized participantIds",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "participantIds": { "type": "array" },
+        "text": { "type": "string" },
+        "listingRefTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "senderId",
+        "senderName",
+        "participantIds",
+        "text",
+        "listingRefTitle",
+        "createdAt"
+      ]
+    },
+    "ExchangeReview": {
+      "title": "ExchangeReview",
+      "description": "Post-exchange community rating and review",
+      "type": "object",
+      "properties": {
+        "exchangeId": { "type": "string" },
+        "reviewerId": { "type": "string" },
+        "reviewerName": { "type": "string" },
+        "revieweeId": { "type": "string" },
+        "revieweeName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "exchangeId",
+        "reviewerId",
+        "reviewerName",
+        "revieweeId",
+        "revieweeName",
+        "rating",
+        "comment",
+        "visibility",
+        "createdAt"
+      ]
+    },
+    "SafetyReport": {
+      "title": "SafetyReport",
+      "description": "Trust and safety report for a listing or user",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["LISTING", "USER"] },
+        "targetId": { "type": "string" },
+        "targetTitle": { "type": "string" },
+        "reason": { "type": "string" },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["SUBMITTED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reporterId",
+        "targetType",
+        "targetId",
+        "targetTitle",
+        "reason",
+        "details",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account, PII, preferences, and saved favorites"
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public member profile without PII"
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/SwapListing" },
+      "description": "Public barter marketplace listings"
+    },
+    "/exchanges/{exchangeId}": {
+      "schema": { "$ref": "#/entities/ExchangeProposal" },
+      "description": "Peer-to-peer barter exchange proposals and negotiation history"
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/ConversationThread" },
+      "description": "Conversation threads between exchange participants"
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Chat messages with denormalized participantIds"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ExchangeReview" },
+      "description": "Verified community ratings and written reviews"
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SafetyReport" },
+      "description": "Trust and safety user/listing reports"
+    }
+  }
+}

@@ -1,0 +1,461 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // 1. UserAccount (/users/{userId}) - Strictly Private PII & Preferences
+    function isValidUserAccount(data) {
+      return isValidId(data.userId) &&
+             isStringBounded(data.displayName, 1, 60) &&
+             isStringBounded(data.email, 3, 120) &&
+             (!('neighborhood' in data) || isStringBounded(data.neighborhood, 0, 80)) &&
+             (!('bio' in data) || isStringBounded(data.bio, 0, 300)) &&
+             (!('photoUri' in data) || isStringBounded(data.photoUri, 0, 500)) &&
+             data.onboardingCompleted is bool &&
+             data.showNeighborhoodOnly is bool &&
+             data.hideOnlineStatus is bool &&
+             data.allowDirectMessages is bool &&
+             isBoundedStringList(data.savedListingIds, 50) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'onboardingCompleted',
+                         'showNeighborhoodOnly', 'hideOnlineStatus', 'allowDirectMessages',
+                         'savedListingIds', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'neighborhood', 'bio', 'photoUri',
+                         'onboardingCompleted', 'showNeighborhoodOnly', 'hideOnlineStatus',
+                         'allowDirectMessages', 'savedListingIds', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserAccount(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserAccount(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'neighborhood', 'bio', 'photoUri',
+                         'onboardingCompleted', 'showNeighborhoodOnly', 'hideOnlineStatus',
+                         'allowDirectMessages', 'savedListingIds', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 2. PublicProfile (/publicProfiles/{userId}) - Public Marketplace Profile (No PII)
+    function isValidPublicProfile(data) {
+      return isValidId(data.userId) &&
+             isStringBounded(data.displayName, 1, 60) &&
+             isStringBounded(data.neighborhood, 0, 80) &&
+             isStringBounded(data.bio, 0, 300) &&
+             (!('photoUri' in data) || isStringBounded(data.photoUri, 0, 500)) &&
+             (!('avatarKey' in data) || isStringBounded(data.avatarKey, 0, 60)) &&
+             isBoundedStringList(data.interests, 15) &&
+             isBoundedStringList(data.skills, 15) &&
+             isBoundedStringList(data.exchangeCategories, 10) &&
+             data.verifiedEmail is bool &&
+             data.discoverable is bool &&
+             (data.ratingAvg is float || data.ratingAvg is int) &&
+             data.ratingAvg >= 0 && data.ratingAvg <= 5 &&
+             data.reviewCount is int && data.reviewCount >= 0 &&
+             data.completedExchanges is int && data.completedExchanges >= 0 &&
+             isStringBounded(data.memberSinceLabel, 1, 40) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (resource.data.discoverable == true || request.auth.uid == userId);
+      allow list: if isSignedIn() && resource.data.discoverable == true;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'neighborhood', 'bio',
+                         'interests', 'skills', 'exchangeCategories', 'verifiedEmail',
+                         'discoverable', 'ratingAvg', 'reviewCount', 'completedExchanges',
+                         'memberSinceLabel', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'neighborhood', 'bio', 'photoUri', 'avatarKey',
+                         'interests', 'skills', 'exchangeCategories', 'verifiedEmail',
+                         'discoverable', 'ratingAvg', 'reviewCount', 'completedExchanges',
+                         'memberSinceLabel', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPublicProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidPublicProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'neighborhood', 'bio', 'photoUri', 'avatarKey',
+                         'interests', 'skills', 'exchangeCategories', 'verifiedEmail',
+                         'discoverable', 'ratingAvg', 'reviewCount', 'completedExchanges',
+                         'memberSinceLabel', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 3. SwapListing (/listings/{listingId})
+    function isValidListing(data) {
+      return isValidId(data.ownerId) &&
+             isStringBounded(data.ownerName, 1, 60) &&
+             data.ownerVerified is bool &&
+             data.listingType in ['PRODUCT', 'SKILL', 'SERVICE'] &&
+             isStringBounded(data.title, 2, 100) &&
+             isStringBounded(data.description, 5, 1000) &&
+             isStringBounded(data.category, 2, 60) &&
+             isStringBounded(data.condition, 0, 30) &&
+             isStringBounded(data.experienceLevel, 0, 40) &&
+             isStringBounded(data.availability, 0, 100) &&
+             isStringBounded(data.location, 2, 100) &&
+             isStringBounded(data.lookingFor, 2, 150) &&
+             isStringBounded(data.exchangePreferences, 0, 300) &&
+             isStringBounded(data.imageKey, 0, 80) &&
+             isBoundedStringList(data.photoUris, 5) &&
+             data.visibility in ['PUBLIC', 'PAUSED'] &&
+             data.status in ['ACTIVE', 'PAUSED', 'SWAPPED'] &&
+             data.popularScore is int && data.popularScore >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId) && (resource.data.visibility == 'PUBLIC' || resource.data.ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'ownerName', 'ownerVerified', 'listingType',
+                         'title', 'description', 'category', 'condition',
+                         'experienceLevel', 'availability', 'location', 'lookingFor',
+                         'exchangePreferences', 'imageKey', 'photoUris', 'visibility',
+                         'status', 'popularScore', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'ownerName', 'ownerVerified', 'listingType',
+                         'title', 'description', 'category', 'condition',
+                         'experienceLevel', 'availability', 'location', 'lookingFor',
+                         'exchangePreferences', 'imageKey', 'photoUris', 'visibility',
+                         'status', 'popularScore', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidListing(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidListing(incoming()) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Edit listing details
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'ownerName', 'ownerVerified', 'listingType', 'title', 'description',
+                           'category', 'condition', 'experienceLevel', 'availability', 'location',
+                           'lookingFor', 'exchangePreferences', 'imageKey', 'photoUris',
+                           'visibility', 'status', 'updatedAt'
+                         ]) ||
+                         // Action: Update status / visibility
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'visibility', 'status', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isSignedIn() && isValidId(listingId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 4. ExchangeProposal (/exchanges/{exchangeId})
+    function isValidExchange(data) {
+      return isValidId(data.proposerId) &&
+             isStringBounded(data.proposerName, 1, 60) &&
+             isValidId(data.receiverId) &&
+             data.proposerId != data.receiverId &&
+             data.participantIds is list &&
+             data.participantIds.size() == 2 &&
+             data.proposerId in data.participantIds &&
+             data.receiverId in data.participantIds &&
+             isValidId(data.offeredListingId) &&
+             isStringBounded(data.offeredListingTitle, 1, 100) &&
+             isStringBounded(data.offeredDescription, 2, 400) &&
+             isValidId(data.targetListingId) &&
+             isStringBounded(data.targetListingTitle, 1, 100) &&
+             isStringBounded(data.targetCategory, 1, 60) &&
+             isStringBounded(data.personalMessage, 1, 500) &&
+             isStringBounded(data.counterOfferNote, 0, 500) &&
+             isStringBounded(data.handoverNote, 0, 500) &&
+             data.status in ['PENDING', 'ACCEPTED', 'COUNTER_OFFER_RECEIVED', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] &&
+             isValidId(data.lastUpdatedBy) &&
+             data.lastUpdatedBy in data.participantIds &&
+             data.proposerReviewed is bool &&
+             data.receiverReviewed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /exchanges/{exchangeId} {
+      allow get: if isSignedIn() && isValidId(exchangeId) && request.auth.uid in resource.data.participantIds;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+
+      allow create: if isSignedIn() &&
+                       isValidId(exchangeId) &&
+                       incoming().proposerId == request.auth.uid &&
+                       incoming().lastUpdatedBy == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().proposerReviewed == false &&
+                       incoming().receiverReviewed == false &&
+                       incoming().keys().hasAll([
+                         'proposerId', 'proposerName', 'receiverId', 'receiverName', 'participantIds',
+                         'offeredListingId', 'offeredListingTitle', 'offeredDescription',
+                         'targetListingId', 'targetListingTitle', 'targetCategory',
+                         'personalMessage', 'counterOfferNote', 'handoverNote', 'status',
+                         'lastUpdatedBy', 'proposerReviewed', 'receiverReviewed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'proposerId', 'proposerName', 'receiverId', 'receiverName', 'participantIds',
+                         'offeredListingId', 'offeredListingTitle', 'offeredDescription',
+                         'targetListingId', 'targetListingTitle', 'targetCategory',
+                         'personalMessage', 'counterOfferNote', 'handoverNote', 'status',
+                         'lastUpdatedBy', 'proposerReviewed', 'receiverReviewed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidExchange(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(exchangeId) &&
+                       isValidExchange(incoming()) &&
+                       request.auth.uid in existing().participantIds &&
+                       incoming().proposerId == existing().proposerId &&
+                       incoming().receiverId == existing().receiverId &&
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().targetListingId == existing().targetListingId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().lastUpdatedBy == request.auth.uid &&
+                       (
+                         // Terminal state locking: once COMPLETED or CANCELLED, only review flags can be flipped
+                         (existing().status in ['COMPLETED', 'CANCELLED'] &&
+                          incoming().status == existing().status &&
+                          (
+                            (request.auth.uid == existing().proposerId &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['proposerReviewed', 'lastUpdatedBy', 'updatedAt'])) ||
+                            (request.auth.uid == existing().receiverId &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['receiverReviewed', 'lastUpdatedBy', 'updatedAt']))
+                          )) ||
+                         // Active negotiation actions while non-terminal
+                         (!(existing().status in ['COMPLETED', 'CANCELLED']) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'status', 'counterOfferNote', 'handoverNote', 'offeredListingId',
+                            'offeredListingTitle', 'offeredDescription', 'lastUpdatedBy', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if false;
+    }
+
+    // 5. ConversationThread (/conversations/{conversationId})
+    function isValidConversation(data) {
+      return data.participantIds is list &&
+             data.participantIds.size() == 2 &&
+             isValidId(data.userAId) &&
+             isStringBounded(data.userAName, 1, 60) &&
+             isValidId(data.userBId) &&
+             isStringBounded(data.userBName, 1, 60) &&
+             data.userAId in data.participantIds &&
+             data.userBId in data.participantIds &&
+             isStringBounded(data.listingId, 0, 128) &&
+             isStringBounded(data.listingTitle, 0, 100) &&
+             isStringBounded(data.listingImageKey, 0, 80) &&
+             isStringBounded(data.lastMessageText, 0, 500) &&
+             isValidId(data.lastSenderId) &&
+             data.lastSenderId in data.participantIds &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && request.auth.uid in resource.data.participantIds;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+
+      allow create: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       request.auth.uid in incoming().participantIds &&
+                       incoming().lastSenderId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'participantIds', 'userAId', 'userAName', 'userBId', 'userBName',
+                         'listingId', 'listingTitle', 'listingImageKey', 'lastMessageText',
+                         'lastSenderId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'participantIds', 'userAId', 'userAName', 'userBId', 'userBName',
+                         'listingId', 'listingTitle', 'listingImageKey', 'lastMessageText',
+                         'lastSenderId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidConversation(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming()) &&
+                       request.auth.uid in existing().participantIds &&
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().userAId == existing().userAId &&
+                       incoming().userBId == existing().userBId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().lastSenderId == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'lastMessageText', 'lastSenderId', 'listingId', 'listingTitle',
+                         'listingImageKey', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+
+      // 6. ChatMessage (/conversations/{conversationId}/messages/{messageId})
+      function isValidMessage(data) {
+        return isValidId(data.senderId) &&
+               isStringBounded(data.senderName, 1, 60) &&
+               data.participantIds is list &&
+               data.participantIds.size() == 2 &&
+               data.senderId in data.participantIds &&
+               isStringBounded(data.text, 1, 1000) &&
+               isStringBounded(data.listingRefTitle, 0, 100) &&
+               data.createdAt is timestamp && data.createdAt <= request.time;
+      }
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) && request.auth.uid in resource.data.participantIds;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+
+        allow create: if isSignedIn() &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         incoming().senderId == request.auth.uid &&
+                         request.auth.uid in incoming().participantIds &&
+                         incoming().keys().hasAll([
+                           'senderId', 'senderName', 'participantIds', 'text', 'listingRefTitle', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'senderId', 'senderName', 'participantIds', 'text', 'listingRefTitle', 'createdAt'
+                         ]) &&
+                         isValidMessage(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                         request.auth.uid in getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 7. ExchangeReview (/reviews/{reviewId})
+    function isValidReview(data) {
+      return isValidId(data.exchangeId) &&
+             isValidId(data.reviewerId) &&
+             isStringBounded(data.reviewerName, 1, 60) &&
+             isValidId(data.revieweeId) &&
+             data.reviewerId != data.revieweeId &&
+             isStringBounded(data.revieweeName, 1, 60) &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             isStringBounded(data.comment, 2, 500) &&
+             data.visibility == 'PUBLIC' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId) && (resource.data.visibility == 'PUBLIC' || resource.data.reviewerId == request.auth.uid || resource.data.revieweeId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || resource.data.reviewerId == request.auth.uid || resource.data.revieweeId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(reviewId) &&
+                       incoming().reviewerId == request.auth.uid &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasAll([
+                         'exchangeId', 'reviewerId', 'reviewerName', 'revieweeId', 'revieweeName',
+                         'rating', 'comment', 'visibility', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'exchangeId', 'reviewerId', 'reviewerName', 'revieweeId', 'revieweeName',
+                         'rating', 'comment', 'visibility', 'createdAt'
+                       ]) &&
+                       isValidReview(incoming());
+
+      allow update, delete: if false;
+    }
+
+    // 8. SafetyReport (/reports/{reportId})
+    function isValidReport(data) {
+      return isValidId(data.reporterId) &&
+             data.targetType in ['LISTING', 'USER'] &&
+             isValidId(data.targetId) &&
+             isStringBounded(data.targetTitle, 1, 120) &&
+             isStringBounded(data.reason, 2, 120) &&
+             isStringBounded(data.details, 0, 600) &&
+             data.status == 'SUBMITTED' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && resource.data.reporterId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.reporterId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().status == 'SUBMITTED' &&
+                       incoming().keys().hasAll([
+                         'reporterId', 'targetType', 'targetId', 'targetTitle',
+                         'reason', 'details', 'status', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'reporterId', 'targetType', 'targetId', 'targetTitle',
+                         'reason', 'details', 'status', 'createdAt'
+                       ]) &&
+                       isValidReport(incoming());
+
+      allow update, delete: if false;
+    }
+  }
+}
