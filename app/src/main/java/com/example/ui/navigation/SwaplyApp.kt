@@ -80,6 +80,7 @@ import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.viewmodel.SwaplyViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -99,27 +100,35 @@ private enum class MainTab(
 }
 
 @Composable
-fun SwaplyApp(auth: FirebaseAuth = Firebase.auth) {
+fun SwaplyApp(auth: FirebaseAuth? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
-
-    var currentUser by remember { mutableStateOf<FirebaseUser?>(auth.currentUser) }
-
-    DisposableEffect(auth) {
-        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-            currentUser = firebaseAuth.currentUser
-        }
-        auth.addAuthStateListener(listener)
-        onDispose { auth.removeAuthStateListener(listener) }
+    val firebaseReady = remember(context) { FirebaseApp.getApps(context).isNotEmpty() }
+    val resolvedAuth = remember(auth, firebaseReady) {
+        auth ?: if (firebaseReady) Firebase.auth else null
     }
 
-    LaunchedEffect(Unit) {
-        if (auth.currentUser == null) {
+    var currentUser by remember(resolvedAuth) { mutableStateOf<FirebaseUser?>(resolvedAuth?.currentUser) }
+
+    DisposableEffect(resolvedAuth) {
+        if (resolvedAuth == null) {
+            onDispose { }
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                currentUser = firebaseAuth.currentUser
+            }
+            resolvedAuth.addAuthStateListener(listener)
+            onDispose { resolvedAuth.removeAuthStateListener(listener) }
+        }
+    }
+
+    LaunchedEffect(resolvedAuth) {
+        if (resolvedAuth != null && resolvedAuth.currentUser == null) {
             attemptAutoSignIn(
                 context = context,
                 credentialManager = credentialManager,
-                onAuthSuccess = { currentUser = auth.currentUser },
+                onAuthSuccess = { currentUser = resolvedAuth.currentUser },
                 onUnauthenticated = { },
                 scope = scope
             )
@@ -129,7 +138,7 @@ fun SwaplyApp(auth: FirebaseAuth = Firebase.auth) {
     val user = currentUser
     if (user == null) {
         LandingAndAuthScreen(
-            onAuthSuccess = { currentUser = auth.currentUser }
+            onAuthSuccess = { currentUser = resolvedAuth?.currentUser }
         )
     } else {
         val uid = user.uid
