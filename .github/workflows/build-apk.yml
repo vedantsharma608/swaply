@@ -46,13 +46,20 @@ jobs:
             fi
           fi
           [ -f .env.example ] || touch .env.example
-          chmod +x gradlew
+          [ -f gradlew ] && chmod +x gradlew || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug
+        run: |
+          if [ -f ./gradlew ]; then
+            ./gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
 
       - name: Rename APK for distribution
         run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/SWAPLY.apk
